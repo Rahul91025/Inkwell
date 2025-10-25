@@ -1,0 +1,3 @@
+- [ ] Update Post interface in app/posts/page.tsx to use createdAt: Date | null;
+- [ ] Update app/dashboard/posts/page.tsx to properly type the post data and fix the categories mapping.
+- [ ] Run npm run build to verify the fixes.
