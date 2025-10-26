@@ -19,6 +19,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
   const [content, setContent] = useState(post?.content || "");
   const [published, setPublished] = useState(post?.published || false);
   const [selectedCategories, setSelectedCategories] = useState<number[]>(post?.categories || []);
+  const [error, setError] = useState("");
 
   const categoriesQuery = trpc.category.getAll.useQuery();
   const createMutation = trpc.post.create.useMutation({
@@ -31,14 +32,36 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
         setSelectedCategories([]);
       }
     },
+    onError: (error) => {
+      setError(error.message || "Failed to create post");
+    },
   });
   const updateMutation = trpc.post.update.useMutation({
     onSuccess: onSuccess,
+    onError: (error) => {
+      setError(error.message || "Failed to update post");
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const data = { title, content, published, categories: selectedCategories };
+    setError("");
+
+    const trimmedTitle = title.trim();
+    const trimmedContent = content.trim();
+
+    if (trimmedTitle.length < 3) {
+      setError("Title must be at least 3 characters");
+      return;
+    }
+    if (trimmedContent.length < 10) {
+      setError("Content must be at least 10 characters");
+      return;
+    }
+
+    const data: any = { title: trimmedTitle, content: trimmedContent };
+    if (published) data.published = published;
+    if (selectedCategories.length > 0) data.categories = selectedCategories;
 
     if (post) {
       updateMutation.mutate({ ...data, id: post.id });
@@ -59,6 +82,11 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {error && (
+        <div className="bg-red-500/20 border border-red-500/30 text-red-300 px-4 py-3">
+          {error}
+        </div>
+      )}
       <div>
         <label className="block text-sm font-medium text-white mb-3">Story Title</label>
         <input

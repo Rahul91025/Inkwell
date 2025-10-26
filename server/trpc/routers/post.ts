@@ -6,9 +6,23 @@ import { eq, and, sql, like, or } from "drizzle-orm";
 import { z } from "zod";
 import { observable } from "@trpc/server/observable";
 
+type UpdateData = {
+  title?: string;
+  content?: string;
+  published?: boolean;
+  slug?: string;
+};
+
 export const postRouter = router({
   create: publicProcedure.input(createPostSchema).mutation(async ({ ctx, input }) => {
-    const slug = generateSlug(input.title);
+    let slug = generateSlug(input.title);
+    let counter = 1;
+    while (true) {
+      const existingPost = await ctx.db.select().from(posts).where(eq(posts.slug, slug));
+      if (existingPost.length === 0) break;
+      slug = `${generateSlug(input.title)}-${counter}`;
+      counter++;
+    }
     const postData = { title: input.title, content: input.content, published: input.published, slug, views: 0 };
     const [post] = await ctx.db.insert(posts).values(postData).returning();
     if (input.categories?.length) {
@@ -18,12 +32,21 @@ export const postRouter = router({
   }),
   update: publicProcedure.input(updatePostSchema).mutation(async ({ ctx, input }) => {
     const { id, categories: categoryIds, ...updateData } = input;
+    const updateDataWithSlug: UpdateData = { ...updateData };
     if (updateData.title) {
-      (updateData as any).slug = generateSlug(updateData.title);
+      let slug = generateSlug(updateData.title);
+      let counter = 1;
+      while (true) {
+        const existingPost = await ctx.db.select().from(posts).where(and(eq(posts.slug, slug), sql`${posts.id} != ${id}`));
+        if (existingPost.length === 0) break;
+        slug = `${generateSlug(updateData.title)}-${counter}`;
+        counter++;
+      }
+      updateDataWithSlug.slug = slug;
     }
     let post;
-    if (Object.keys(updateData).length > 0) {
-      [post] = await ctx.db.update(posts).set(updateData).where(eq(posts.id, id)).returning();
+    if (Object.keys(updateDataWithSlug).length > 0) {
+      [post] = await ctx.db.update(posts).set(updateDataWithSlug).where(eq(posts.id, id)).returning();
     } else {
       [post] = await ctx.db.select().from(posts).where(eq(posts.id, id));
     }
